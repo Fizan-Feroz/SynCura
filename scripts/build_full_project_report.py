@@ -28,12 +28,18 @@ FIGS_DIR = os.path.join(DOCS_DIR, "figures")
 SHOTS_DIR = os.path.join(REPO_ROOT, "ppt", "shots")
 OUT_DOCX = os.path.join(REPORT_DIR, "SynCura_Mini_Project_Report.docx")
 
-# Styling Colors
-NAVY = RGBColor(27, 54, 93)       # #1B365D - VTU/PACE Primary
-DARK = RGBColor(30, 41, 59)       # #1E293B - Body text
-SLATE = RGBColor(100, 116, 139)   # #64748B - Secondary captions
+# Styling Colors (report body is plain black, matching the PACE sample report)
+NAVY = RGBColor(0, 0, 0)
+DARK = RGBColor(0, 0, 0)
+SLATE = RGBColor(0, 0, 0)
 BLACK = RGBColor(0, 0, 0)
-WHITE = RGBColor(255, 255, 255)
+WHITE = RGBColor(0, 0, 0)
+COVER_RED = RGBColor(153, 51, 51)
+COVER_BLUE = RGBColor(46, 116, 181)
+
+PROJECT_HEADER = "SYNCURA: PREDICTIVE ICU MONITORING SYSTEM"
+ACADEMIC_YEAR = "2026-2027"
+TEXT_WIDTH_TWIPS = int((8.27 - 1.25 - 1.0) * 1440)
 
 def set_cell_margins(cell, top=100, bottom=100, left=150, right=150):
     tcPr = cell._tc.get_or_add_tcPr()
@@ -41,54 +47,197 @@ def set_cell_margins(cell, top=100, bottom=100, left=150, right=150):
     tcPr.append(tcMar)
 
 def set_cell_background(cell, hex_color):
+    if hex_color.upper() != "1B365D":
+        return
     tcPr = cell._tc.get_or_add_tcPr()
-    shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{hex_color}"/>')
+    shd = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="D9D9D9"/>')
     tcPr.append(shd)
 
-def set_table_borders(table, color="B0BEC5", sz="4", val="single"):
+def set_table_borders(table, color="000000", sz="4", val="single"):
+    color, sz = "000000", "4"
     tblPr = table._tbl.tblPr
     borders = parse_xml(
         f'<w:tblBorders {nsdecls("w")}>'
         f'<w:top w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
-        f'<w:bottom w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
         f'<w:left w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'<w:bottom w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
         f'<w:right w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
         f'<w:insideH w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
         f'<w:insideV w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
         f'</w:tblBorders>'
     )
     tblPr.append(borders)
+    table._syncura_grid = True
 
-def add_field(p, field_text):
-    run = p.add_run()
-    r = run._r
-    fldChar1 = OxmlElement('w:fldChar')
-    fldChar1.set(qn('w:fldCharType'), 'begin')
-    instrText = OxmlElement('w:instrText')
-    instrText.set(qn('xml:space'), 'preserve')
-    instrText.text = field_text
-    fldChar2 = OxmlElement('w:fldChar')
-    fldChar2.set(qn('w:fldCharType'), 'separate')
-    fldChar3 = OxmlElement('w:fldChar')
-    fldChar3.set(qn('w:fldCharType'), 'end')
-    r.append(fldChar1)
-    r.append(instrText)
-    r.append(fldChar2)
-    r.append(fldChar3)
+def add_field(p, field_text, cached=""):
+    def _run():
+        r = OxmlElement('w:r')
+        rPr = OxmlElement('w:rPr')
+        fonts = OxmlElement('w:rFonts')
+        for k in ('w:ascii', 'w:hAnsi', 'w:cs'):
+            fonts.set(qn(k), 'Times New Roman')
+        rPr.append(fonts)
+        r.append(rPr)
+        p._p.append(r)
+        return r
+    r = _run()
+    fc = OxmlElement('w:fldChar'); fc.set(qn('w:fldCharType'), 'begin'); r.append(fc)
+    r = _run()
+    it = OxmlElement('w:instrText'); it.set(qn('xml:space'), 'preserve'); it.text = f" {field_text} "; r.append(it)
+    r = _run()
+    fc = OxmlElement('w:fldChar'); fc.set(qn('w:fldCharType'), 'separate'); r.append(fc)
+    r = _run()
+    t = OxmlElement('w:t'); t.text = cached or "1"; r.append(t)
+    r = _run()
+    fc = OxmlElement('w:fldChar'); fc.set(qn('w:fldCharType'), 'end'); r.append(fc)
+
+def add_bookmark(p, name, bm_id):
+    start = OxmlElement('w:bookmarkStart')
+    start.set(qn('w:id'), str(bm_id)); start.set(qn('w:name'), name)
+    end = OxmlElement('w:bookmarkEnd'); end.set(qn('w:id'), str(bm_id))
+    pPr = p._p.find(qn('w:pPr'))
+    if pPr is not None:
+        pPr.addnext(start)
+    else:
+        p._p.insert(0, start)
+    p._p.append(end)
 
 def set_row_header(row):
     trPr = row._tr.get_or_add_trPr()
     tblHeader = parse_xml(f'<w:tblHeader {nsdecls("w")}/>')
     trPr.append(tblHeader)
 
+def add_tab_stops(p, stops):
+    pPr = p._p.get_or_add_pPr()
+    tabs = OxmlElement('w:tabs')
+    for val, pos, leader in stops:
+        t = OxmlElement('w:tab')
+        t.set(qn('w:val'), val); t.set(qn('w:pos'), str(pos))
+        if leader:
+            t.set(qn('w:leader'), leader)
+        tabs.append(t)
+    pPr.append(tabs)
+
+def set_page_border(section):
+    sectPr = section._sectPr
+    for old in sectPr.findall(qn('w:pgBorders')):
+        sectPr.remove(old)
+    borders = parse_xml(
+        f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
+        f'<w:top w:val="single" w:sz="12" w:space="24" w:color="000000"/>'
+        f'<w:left w:val="single" w:sz="12" w:space="24" w:color="000000"/>'
+        f'<w:bottom w:val="single" w:sz="12" w:space="24" w:color="000000"/>'
+        f'<w:right w:val="single" w:sz="12" w:space="24" w:color="000000"/>'
+        f'</w:pgBorders>'
+    )
+    anchor = None
+    for tag in ('w:pgMar', 'w:pgSz'):
+        anchor = sectPr.find(qn(tag))
+        if anchor is not None:
+            break
+    if anchor is not None:
+        anchor.addnext(borders)
+    else:
+        sectPr.append(borders)
+
+def para_border(p, side):
+    pPr = p._p.get_or_add_pPr()
+    pBdr = parse_xml(f'<w:pBdr {nsdecls("w")}><w:{side} w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>')
+    pPr.append(pBdr)
+
+def set_col_widths(table, widths):
+    table.autofit = False
+    grid = table._tbl.tblGrid
+    for gc, w in zip(grid.findall(qn('w:gridCol')), widths):
+        gc.set(qn('w:w'), str(int(w * 1440)))
+    for row in table.rows:
+        for cell, w in zip(row.cells, widths):
+            cell.width = Inches(w)
+
+
+def finalize_tables(doc):
+    for table in doc.tables:
+        if not getattr(table, '_syncura_grid', False) and table._tbl.tblPr.find(qn('w:tblBorders')) is None:
+            continue
+        ncols = len(table.columns)
+        if ncols == 2 and len(table.rows) == 2:
+            set_col_widths(table, [3.0, 3.0])
+        elif ncols == 2:
+            set_col_widths(table, [2.0, 4.0])
+        elif ncols == 4:
+            set_col_widths(table, [1.55, 1.05, 1.35, 2.05])
+        elif ncols == 3:
+            set_col_widths(table, [0.9, 2.7, 2.4])
+        rows = table.rows
+        for i, row in enumerate(rows):
+            trPr = row._tr.get_or_add_trPr()
+            if trPr.find(qn('w:cantSplit')) is None:
+                trPr.append(OxmlElement('w:cantSplit'))
+            if len(rows) <= 11 and i < len(rows) - 1:
+                for c in row.cells:
+                    for par in c.paragraphs:
+                        par.paragraph_format.keep_with_next = True
+
+_ORDER = {
+    'pPr': ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
+            'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap',
+            'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd',
+            'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc',
+            'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr',
+            'sectPr', 'pPrChange'],
+    'tcPr': ['cnfStyle', 'tcW', 'gridSpan', 'hMerge', 'vMerge', 'tcBorders', 'shd', 'noWrap', 'tcMar',
+             'textDirection', 'tcFitText', 'vAlign', 'hideMark'],
+    'tblPr': ['tblStyle', 'tblpPr', 'tblOverlap', 'bidiVisual', 'tblStyleRowBandSize', 'tblStyleColBandSize',
+              'tblW', 'jc', 'tblCellSpacing', 'tblInd', 'tblBorders', 'shd', 'tblLayout', 'tblCellMar', 'tblLook'],
+    'trPr': ['cnfStyle', 'divId', 'gridBefore', 'gridAfter', 'wBefore', 'wAfter', 'cantSplit', 'trHeight',
+             'tblHeader', 'tblCellSpacing', 'jc', 'hidden'],
+}
+
+
+def fix_schema_order(root):
+    W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    for tag, order in _ORDER.items():
+        rank = {n: i for i, n in enumerate(order)}
+        for el in root.iter(W + tag):
+            kids = list(el)
+            seen, uniq = set(), []
+            for k in kids:
+                name = k.tag.replace(W, '')
+                if name in seen:
+                    continue
+                seen.add(name)
+                uniq.append(k)
+            uniq.sort(key=lambda k: rank.get(k.tag.replace(W, ''), len(order)))
+            for k in kids:
+                el.remove(k)
+            for k in uniq:
+                el.append(k)
+
+import re as _re
+import json as _json
+import subprocess as _subprocess
+import tempfile as _tempfile
+
+BULLET_RE = _re.compile(r'^[••]\s*')
+NUM_RE = _re.compile(r'^(\d+)\.\s+')
+
+
 # Document Builder Class
 class ReportBuilder:
-    def __init__(self):
+    def __init__(self, pages=None):
         self.doc = Document()
+        self.pages = pages or {}
+        self.toc = []
+        self.figs = []
+        self.tabs = []
+        self._bm = 0
+        self._pb_pending = False
+        self._chapter = None
+        self._eq = 0
+        self._tab_no = 0
         self.setup_page_properties()
-        
+
     def setup_page_properties(self):
-        # Section 0: Front Matter
         sec0 = self.doc.sections[0]
         sec0.top_margin = Inches(0.75)
         sec0.bottom_margin = Inches(0.75)
@@ -96,125 +245,223 @@ class ReportBuilder:
         sec0.right_margin = Inches(1.0)
         sec0.page_width = Inches(8.27)
         sec0.page_height = Inches(11.69)
-        sec0.different_first_page_header_footer = True
-        
-        # Configure Normal Style
+        sec0.header_distance = Inches(0.45)
+        sec0.footer_distance = Inches(0.45)
+        set_page_border(sec0)
+
         style_normal = self.doc.styles['Normal']
         style_normal.font.name = 'Times New Roman'
+        style_normal.element.rPr.rFonts.set(qn('w:eastAsia'), 'Times New Roman')
         style_normal.font.size = Pt(12)
-        style_normal.font.color.rgb = DARK
+        style_normal.font.color.rgb = BLACK
         style_normal.paragraph_format.line_spacing = 1.5
         style_normal.paragraph_format.space_after = Pt(6)
         style_normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        for sname in ('List Bullet', 'List Bullet 2'):
+            st = self.doc.styles[sname]
+            st.font.name = 'Times New Roman'
+            st.font.color.rgb = BLACK
+
+    # ---------- paragraph primitives ----------
+    def new_paragraph(self, *args, **kwargs):
+        p = self.doc.add_paragraph(*args, **kwargs)
+        if self._pb_pending:
+            p.paragraph_format.page_break_before = True
+            self._pb_pending = False
+        return p
 
     def add_page_break(self):
-        self.doc.add_page_break()
+        self._pb_pending = True
 
-    def add_para(self, text, bold=False, italic=False, size=12, color=DARK,
-                 align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_before=0, space_after=6, line_spacing=1.5):
-        p = self.doc.add_paragraph()
-        p.alignment = align
-        p.paragraph_format.space_before = Pt(space_before)
-        p.paragraph_format.space_after = Pt(space_after)
-        p.paragraph_format.line_spacing = line_spacing
-        run = p.add_run(text)
+    def _bookmark(self, p):
+        self._bm += 1
+        name = f"_SynRef{self._bm:03d}"
+        add_bookmark(p, name, self._bm)
+        return name
+
+    def _fmt_run(self, run, size=12, bold=False, italic=False, color=BLACK):
         run.bold = bold
         run.italic = italic
         run.font.name = 'Times New Roman'
         run.font.size = Pt(size)
         run.font.color.rgb = color
+
+    def _single_para(self, text, bold, italic, size, color, align, space_before, space_after, line_spacing):
+        p = self.new_paragraph()
+        p.alignment = align
+        p.paragraph_format.space_before = Pt(space_before)
+        p.paragraph_format.space_after = Pt(space_after)
+        p.paragraph_format.line_spacing = line_spacing
+        self._fmt_run(p.add_run(text), size, bold, italic, color)
+        return p
+
+    def _equation(self, expr, size):
+        self._eq += 1
+        p = self.new_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.line_spacing = 1.5
+        add_tab_stops(p, [('center', TEXT_WIDTH_TWIPS // 2, None), ('right', TEXT_WIDTH_TWIPS, None)])
+        self._fmt_run(p.add_run(f"\t{expr}\t({self._chapter}.{self._eq})"), size)
+        return p
+
+    def add_para(self, text, bold=False, italic=False, size=12, color=DARK,
+                 align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_before=0, space_after=6, line_spacing=1.5):
+        if "\n" not in text:
+            return self._single_para(text, bold, italic, size, color, align, space_before, space_after, line_spacing)
+        blocks = [b for b in text.split("\n")]
+        lines = [l for l in blocks if l.strip()]
+        first = None
+        for idx, line in enumerate(lines):
+            last = idx == len(lines) - 1
+            sb = space_before if idx == 0 else 0
+            sa = space_after if last else 4
+            if line.startswith("   ") and self._chapter:
+                p = self._equation(line.strip(), size)
+            elif BULLET_RE.match(line):
+                body = BULLET_RE.sub('', line)
+                head, sep, rest = body.partition(': ')
+                if sep and len(head) < 60:
+                    p = self.add_bullet(rest, bold_prefix=head + ': ', space_after=sa)
+                else:
+                    p = self.add_bullet(body, space_after=sa)
+            elif NUM_RE.match(line) and not bold:
+                p = self._numbered(line, size, sa)
+            else:
+                a = align
+                if len(line) < 70 and line.rstrip().endswith(':'):
+                    a = WD_ALIGN_PARAGRAPH.LEFT
+                p = self._single_para(line, bold, italic, size, color, a, sb, sa, line_spacing)
+            first = first or p
+        return first
+
+    def _numbered(self, line, size=12, space_after=4):
+        m = NUM_RE.match(line)
+        num, body = m.group(1), line[m.end():]
+        p = self.new_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p.paragraph_format.left_indent = Inches(0.35)
+        p.paragraph_format.first_line_indent = Inches(-0.3)
+        p.paragraph_format.space_after = Pt(space_after)
+        p.paragraph_format.line_spacing = 1.5
+        add_tab_stops(p, [('left', int(0.35 * 1440), None)])
+        head, sep, rest = body.partition(': ')
+        if sep and len(head) < 60:
+            self._fmt_run(p.add_run(f"{num}.\t{head}: "), size, bold=True)
+            self._fmt_run(p.add_run(rest), size)
+        else:
+            self._fmt_run(p.add_run(f"{num}.\t{body}"), size)
         return p
 
     def add_bullet(self, text, bold_prefix="", space_after=4):
-        p = self.doc.add_paragraph(style='List Bullet')
+        bold_prefix = BULLET_RE.sub('', bold_prefix)
+        text = BULLET_RE.sub('', text)
+        if NUM_RE.match(bold_prefix):
+            return self._numbered(bold_prefix + text, 12, space_after)
+        p = self.new_paragraph(style='List Bullet')
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(space_after)
         p.paragraph_format.line_spacing = 1.5
         if bold_prefix:
-            r_pre = p.add_run(bold_prefix)
-            r_pre.bold = True
-            r_pre.font.name = 'Times New Roman'
-            r_pre.font.size = Pt(12)
-            r_pre.font.color.rgb = DARK
-        r_text = p.add_run(text)
-        r_text.font.name = 'Times New Roman'
-        r_text.font.size = Pt(12)
-        r_text.font.color.rgb = DARK
+            self._fmt_run(p.add_run(bold_prefix), 12, bold=True)
+        self._fmt_run(p.add_run(text), 12)
         return p
 
+    # ---------- headings ----------
     def add_chapter_title(self, chap_num, chap_name):
         self.add_page_break()
-        # Per VTU Guideline: Chapter heading Left, 16 pt; Chapter Name Centered, 18 pt
-        self.add_para(f"CHAPTER {chap_num}", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.LEFT, space_before=12, space_after=6)
-        self.add_para(chap_name.upper(), bold=True, size=18, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=18)
+        self._chapter = str(chap_num)
+        self._eq = 0
+        self._tab_no = 0
+        p = self.add_para(f"CHAPTER {chap_num}", bold=True, size=16,
+                          align=WD_ALIGN_PARAGRAPH.LEFT, space_before=0, space_after=6)
+        p.paragraph_format.keep_with_next = True
+        t = self.add_para(chap_name.upper(), bold=True, size=18,
+                          align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=18)
+        t.paragraph_format.keep_with_next = True
+        self.toc.append((0, f"{chap_num}. {chap_name.upper()}", self._bookmark(p)))
+
+    def add_section_title(self, title, subtitle=None):
+        self.add_page_break()
+        self._chapter = None
+        p = self.add_para(title, bold=True, size=16, align=WD_ALIGN_PARAGRAPH.CENTER,
+                          space_before=0, space_after=6 if subtitle else 18)
+        p.paragraph_format.keep_with_next = True
+        label = title
+        if subtitle:
+            s = self.add_para(subtitle, bold=True, size=14, align=WD_ALIGN_PARAGRAPH.CENTER,
+                              space_before=0, space_after=14)
+            s.paragraph_format.keep_with_next = True
+            label = f"{title}: {subtitle}"
+        self.toc.append((0, label, self._bookmark(p)))
+        return p
+
+    def _heading(self, text, size, before, after, level):
+        p = self.add_para(text, bold=True, size=size, align=WD_ALIGN_PARAGRAPH.LEFT,
+                          space_before=before, space_after=after)
+        p.paragraph_format.keep_with_next = True
+        if level is not None:
+            self.toc.append((level, text, self._bookmark(p)))
+        return p
 
     def add_h1(self, text):
-        # Section Heading: 16 pt, Left, Bold
-        return self.add_para(text, bold=True, size=16, color=NAVY,
-                             align=WD_ALIGN_PARAGRAPH.LEFT, space_before=14, space_after=6)
+        return self._heading(text, 16, 14, 6, 1)
 
     def add_h2(self, text):
-        # Subsection Heading: 14 pt, Left, Bold
-        return self.add_para(text, bold=True, size=14, color=NAVY,
-                             align=WD_ALIGN_PARAGRAPH.LEFT, space_before=10, space_after=4)
+        return self._heading(text, 14, 10, 4, 2)
 
     def add_h3(self, text):
-        # Sub-subsection Heading: 13 pt, Left, Bold
-        return self.add_para(text, bold=True, size=13, color=NAVY,
-                             align=WD_ALIGN_PARAGRAPH.LEFT, space_before=8, space_after=3)
+        return self._heading(text, 12, 8, 3, None)
+
+    # ---------- captions ----------
+    def add_table_caption(self, title):
+        self._tab_no += 1
+        label = f"Table {self._chapter}.{self._tab_no}: {title}"
+        p = self.add_para(label, bold=True, size=11, align=WD_ALIGN_PARAGRAPH.CENTER,
+                          space_before=8, space_after=4, line_spacing=1.15)
+        p.paragraph_format.keep_with_next = True
+        self.tabs.append((label, self._bookmark(p)))
+        return p
 
     def add_image_figure(self, image_path, fig_num_title, caption_text="", width=Inches(5.6)):
-        if os.path.exists(image_path):
-            p_img = self.doc.add_paragraph()
-            p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_img.paragraph_format.space_before = Pt(8)
-            p_img.paragraph_format.space_after = Pt(4)
-            p_img.add_run().add_picture(image_path, width=width)
-            
-            p_cap = self.doc.add_paragraph()
-            p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_cap.paragraph_format.space_before = Pt(0)
-            p_cap.paragraph_format.space_after = Pt(12)
-            
-            r_title = p_cap.add_run(fig_num_title)
-            r_title.bold = True
-            r_title.font.name = 'Times New Roman'
-            r_title.font.size = Pt(10.5)
-            r_title.font.color.rgb = DARK
-            
-            if caption_text:
-                r_desc = p_cap.add_run(" - " + caption_text)
-                r_desc.italic = True
-                r_desc.font.name = 'Times New Roman'
-                r_desc.font.size = Pt(10)
-                r_desc.font.color.rgb = SLATE
-        else:
+        if not os.path.exists(image_path):
             print(f"[WARN] Image not found: {image_path}")
+            return
+        p_img = self.new_paragraph()
+        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_img.paragraph_format.space_before = Pt(8)
+        p_img.paragraph_format.space_after = Pt(4)
+        p_img.paragraph_format.line_spacing = 1.0
+        p_img.paragraph_format.keep_with_next = True
+        p_img.add_run().add_picture(image_path, width=width)
+
+        p_cap = self.new_paragraph()
+        p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_cap.paragraph_format.space_before = Pt(0)
+        p_cap.paragraph_format.space_after = Pt(12)
+        p_cap.paragraph_format.line_spacing = 1.15
+        self._fmt_run(p_cap.add_run(fig_num_title), 11, bold=True)
+        self.figs.append((fig_num_title, self._bookmark(p_cap)))
 
     def add_test_case_table(self, tc_num, name, feature, input_val, expected, actual, env, remarks):
         table = self.doc.add_table(rows=9, cols=2)
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        set_table_borders(table, color="94A3B8", sz="4")
-        
-        # Header row
+        set_table_borders(table)
         hdr_cells = table.rows[0].cells
         hdr_cells[0].text = "Attribute"
         hdr_cells[1].text = "Details"
         for c in hdr_cells:
             set_cell_background(c, "1B365D")
-            set_cell_margins(c, top=80, bottom=80, left=120, right=120)
+            set_cell_margins(c, top=60, bottom=60, left=100, right=100)
             p = c.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.line_spacing = 1.15
+            p.paragraph_format.space_after = Pt(0)
             for r in p.runs:
-                r.bold = True
-                r.font.name = 'Times New Roman'
-                r.font.size = Pt(10.5)
-                r.font.color.rgb = WHITE
+                self._fmt_run(r, 11, bold=True)
         set_row_header(table.rows[0])
-        
         rows_data = [
             ("No. of Test Case", tc_num),
             ("Name of Test", name),
@@ -225,60 +472,53 @@ class ReportBuilder:
             ("Test Environment", env),
             ("Remarks", remarks)
         ]
-        
         for i, (attr, val) in enumerate(rows_data):
-            row_cells = table.rows[i+1].cells
+            row_cells = table.rows[i + 1].cells
             row_cells[0].text = attr
             row_cells[1].text = val
-            bg = "F8FAFC" if i % 2 == 0 else "FFFFFF"
             for c_idx, c in enumerate(row_cells):
-                set_cell_background(c, bg)
-                set_cell_margins(c, top=60, bottom=60, left=100, right=100)
+                set_cell_margins(c, top=50, bottom=50, left=100, right=100)
                 p = c.paragraphs[0]
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.line_spacing = 1.15
-                p.paragraph_format.space_after = Pt(2)
+                p.paragraph_format.space_after = Pt(0)
                 for r in p.runs:
-                    r.font.name = 'Times New Roman'
-                    r.font.size = Pt(10)
-                    r.font.color.rgb = DARK
-                    if c_idx == 0:
-                        r.bold = True
-        
-        p_space = self.doc.add_paragraph()
-        p_space.paragraph_format.space_after = Pt(8)
+                    self._fmt_run(r, 11, bold=(c_idx == 0))
+        p_space = self.new_paragraph()
+        p_space.paragraph_format.space_after = Pt(4)
+        p_space.paragraph_format.line_spacing = 1.0
 
     def create_title_page(self):
         # VTU Logo
         vtu_logo = os.path.join(ASSETS_DIR, "vtu_logo.jpeg")
         if os.path.exists(vtu_logo):
-            p_logo = self.doc.add_paragraph()
+            p_logo = self.new_paragraph()
             p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_logo.paragraph_format.space_before = Pt(0)
             p_logo.paragraph_format.space_after = Pt(4)
-            p_logo.add_run().add_picture(vtu_logo, width=Inches(1.2))
+            p_logo.add_run().add_picture(vtu_logo, width=Inches(1.05))
 
         self.add_para("VISVESVARAYA TECHNOLOGICAL UNIVERSITY", bold=True, size=15, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2, line_spacing=1.15)
         self.add_para("“Jnana Sangama”, Belagavi - 590 018, Karnataka", bold=True, size=11, color=DARK,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14, line_spacing=1.15)
 
         self.add_para("A MINI PROJECT REPORT ON", bold=True, size=13, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=8)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=8, line_spacing=1.15)
 
         self.add_para("SYNCURA: PREDICTIVE ICU MONITORING SYSTEM USING ATTENTION-BASED LSTM WITH REAL-TIME EXPLAINABILITY",
-                      bold=True, size=16, color=NAVY, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=12)
+                      bold=True, size=16, color=COVER_RED, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=12, line_spacing=1.15)
 
         self.add_para("Submitted in partial fulfilment of the requirements for the award of the degree of",
-                      italic=True, size=11, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=4)
+                      italic=True, size=11, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=4, line_spacing=1.15)
         self.add_para("BACHELOR OF ENGINEERING", bold=True, size=13, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2)
-        self.add_para("IN", bold=True, size=11, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2, line_spacing=1.15)
+        self.add_para("IN", bold=True, size=11, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.15)
         self.add_para("COMPUTER SCIENCE AND ENGINEERING", bold=True, size=13, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=14)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=14, line_spacing=1.15)
 
         self.add_para("Submitted By", bold=True, size=11.5, color=DARK,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=6)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=6, line_spacing=1.15)
 
         # Team Table
         tbl_team = self.doc.add_table(rows=4, cols=2)
@@ -307,37 +547,37 @@ class ReportBuilder:
                         r.font.color.rgb = NAVY
 
         self.add_para("Under the Guidance of", bold=True, size=11.5, color=DARK,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=2)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=2, line_spacing=1.15)
         self.add_para("Prof. Divya K", bold=True, size=12, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.15)
         self.add_para("Assistant Professor, Department of Computer Science & Engineering",
-                      size=10.5, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=12)
+                      size=10.5, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=12, line_spacing=1.15)
 
         # PACE Logo
         pace_logo = os.path.join(ASSETS_DIR, "pace_logo.jpeg")
         if os.path.exists(pace_logo):
-            p_pace = self.doc.add_paragraph()
+            p_pace = self.new_paragraph()
             p_pace.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_pace.paragraph_format.space_before = Pt(2)
             p_pace.paragraph_format.space_after = Pt(4)
-            p_pace.add_run().add_picture(pace_logo, width=Inches(1.2))
+            p_pace.add_run().add_picture(pace_logo, width=Inches(1.05))
 
         self.add_para("DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING", bold=True, size=12, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2)
-        self.add_para("P. A. COLLEGE OF ENGINEERING", bold=True, size=14, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=2, line_spacing=1.15)
+        self.add_para("P. A. COLLEGE OF ENGINEERING", bold=True, size=14, color=COVER_BLUE,
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.15)
         self.add_para("(Affiliated to VTU Belagavi, Approved by AICTE New Delhi, Accredited by NBA)",
-                      italic=True, size=9.5, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2)
+                      italic=True, size=9.5, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=2, line_spacing=1.15)
         self.add_para("Near Mangalore University, Mangalore - 574 153, Karnataka, India",
-                      size=10, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=4)
+                      size=10, color=DARK, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=4, line_spacing=1.15)
         self.add_para("2026 – 2027", bold=True, size=12, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=0)
+                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=2, space_after=0, line_spacing=1.15)
 
     def create_certificate_page(self):
         self.add_page_break()
         pace_logo = os.path.join(ASSETS_DIR, "pace_logo.jpeg")
         if os.path.exists(pace_logo):
-            p_pace = self.doc.add_paragraph()
+            p_pace = self.new_paragraph()
             p_pace.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_pace.paragraph_format.space_before = Pt(0)
             p_pace.paragraph_format.space_after = Pt(4)
@@ -394,7 +634,7 @@ class ReportBuilder:
         self.add_page_break()
         pace_logo = os.path.join(ASSETS_DIR, "pace_logo.jpeg")
         if os.path.exists(pace_logo):
-            p_pace = self.doc.add_paragraph()
+            p_pace = self.new_paragraph()
             p_pace.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_pace.add_run().add_picture(pace_logo, width=Inches(1.0))
 
@@ -452,7 +692,7 @@ class ReportBuilder:
         self.add_page_break()
         pace_logo = os.path.join(ASSETS_DIR, "pace_logo.jpeg")
         if os.path.exists(pace_logo):
-            p_pace = self.doc.add_paragraph()
+            p_pace = self.new_paragraph()
             p_pace.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_pace.add_run().add_picture(pace_logo, width=Inches(1.0))
 
@@ -580,282 +820,80 @@ class ReportBuilder:
                     if r_idx == 0:
                         r.bold = True
 
-    def create_table_of_contents_page(self):
+    def _list_line(self, text, bm, level=0):
+        p = self.new_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.space_before = Pt(8 if level == 0 else 0)
+        p.paragraph_format.space_after = Pt(3)
+        indent = {0: 0.0, 1: 0.3, 2: 0.65}[level]
+        p.paragraph_format.left_indent = Inches(indent)
+        add_tab_stops(p, [('right', TEXT_WIDTH_TWIPS, 'dot')])
+        self._fmt_run(p.add_run(text + "\t"), 12 if level == 0 else 11.5, bold=(level == 0))
+        add_field(p, f"PAGEREF {bm} \\h", str(self.pages.get(bm, "")))
+        for r in p.runs[1:]:
+            self._fmt_run(r, 12 if level == 0 else 11.5, bold=(level == 0))
+        return p
+
+    def _list_page(self, title, column):
         self.add_page_break()
-        self.add_para("TABLE OF CONTENTS", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=14)
+        self.add_para(title, bold=True, size=16, align=WD_ALIGN_PARAGRAPH.CENTER,
+                      space_before=0, space_after=14)
+        p = self.new_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.space_after = Pt(6)
+        add_tab_stops(p, [('right', TEXT_WIDTH_TWIPS, None)])
+        self._fmt_run(p.add_run(f"{column}\tPage No."), 12, bold=True)
 
-        tbl = self.doc.add_table(rows=1, cols=2)
-        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        set_table_borders(tbl, color="CBD5E1", sz="4")
-        
-        c0, c1 = tbl.rows[0].cells
-        c0.text = "Contents"
-        c1.text = "Page No."
-        for c in (c0, c1):
-            set_cell_background(c, "1B365D")
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c0 else WD_ALIGN_PARAGRAPH.RIGHT
-            for r in p.runs:
-                r.bold = True
-                r.font.name = 'Times New Roman'
-                r.font.size = Pt(11)
-                r.font.color.rgb = WHITE
-        set_row_header(tbl.rows[0])
-
-        toc_items = [
-            ("ABSTRACT", "i", True),
-            ("ACKNOWLEDGEMENT", "ii", True),
-            ("LIST OF FIGURES", "iv", True),
-            ("LIST OF TABLES", "v", True),
-            ("CHAPTER 1: INTRODUCTION", "1", True),
-            ("  1.1 Overview", "1", False),
-            ("  1.2 Introduction", "2", False),
-            ("  1.3 Literature Survey", "3", False),
-            ("  1.4 Problem Statement", "6", False),
-            ("  1.5 Objectives", "7", False),
-            ("  1.6 Proposed System", "8", False),
-            ("  1.7 Advantages of the Proposed System", "10", False),
-            ("CHAPTER 2: SOFTWARE REQUIREMENTS SPECIFICATION", "11", True),
-            ("  2.1 Specific Requirements", "11", False),
-            ("  2.2 Product Functions", "11", False),
-            ("  2.3 User Characteristics", "12", False),
-            ("  2.4 General Constraints", "12", False),
-            ("  2.5 Assumptions and Dependencies", "13", False),
-            ("  2.6 Functional Requirements", "13", False),
-            ("  2.7 Performance Requirements", "15", False),
-            ("  2.8 Supportability", "15", False),
-            ("  2.9 Design Constraints", "16", False),
-            ("  2.10 Interfaces (User, Hardware, Software)", "16", False),
-            ("CHAPTER 3: HIGH-LEVEL DESIGN", "18", True),
-            ("  3.1 System Architecture", "18", False),
-            ("  3.2 System Architecture Description", "19", False),
-            ("  3.3 Context Flow Diagram (DFD Level 0 & Level 1)", "20", False),
-            ("  3.4 Use Case Diagram", "21", False),
-            ("  3.5 Sequence Diagram", "22", False),
-            ("  3.6 System Flow Chart", "23", False),
-            ("CHAPTER 4: DETAILED DESIGN", "24", True),
-            ("  4.1 Structured Chart Diagram", "24", False),
-            ("  4.2 Detailed Component Breakdown", "25", False),
-            ("  4.3 Data Preprocessing and Feature Extraction", "27", False),
-            ("  4.4 Dataset Description", "28", False),
-            ("  4.5 Model Methodology & Mathematical Formulation", "29", False),
-            ("CHAPTER 5: IMPLEMENTATION", "32", True),
-            ("  5.1 Implementation Requirements", "32", False),
-            ("  5.2 Implementation Details", "32", False),
-            ("  5.3 Engine and Module Selection", "33", False),
-            ("  5.4 IDE Selection", "34", False),
-            ("  5.5 Language Selection", "34", False),
-            ("  5.6 Platform Selection", "35", False),
-            ("  5.7 Coding Guidelines", "35", False),
-            ("  5.8 Implementation Procedure", "36", False),
-            ("CHAPTER 6: TESTING", "39", True),
-            ("  6.1 Test Environment", "39", False),
-            ("  6.2 Unit Testing Strategy", "40", False),
-            ("  6.3 Unit Test Cases (UTC 1.1 - UTC 1.9)", "41", False),
-            ("  6.4 Integration Testing Strategy", "47", False),
-            ("  6.5 Integration Test Cases (ITC 1.1 - ITC 1.6)", "48", False),
-            ("  6.6 Summary of Test Results", "52", False),
-            ("CHAPTER 7: CONCLUSION AND FUTURE ENHANCEMENTS", "53", True),
-            ("  7.1 Conclusion", "53", False),
-            ("  7.2 Clinical Utility & Impact", "54", False),
-            ("  7.3 Limitations", "54", False),
-            ("  7.4 Future Enhancements", "55", False),
-            ("REFERENCES", "56", True),
-            ("APPENDIX A: CORE IMPLEMENTATION CODE", "58", True),
-            ("APPENDIX B: LIST OF FIGURES", "62", True),
-            ("APPENDIX C: LIST OF TABLES", "63", True),
-            ("APPENDIX D: RESULTS AND VISUALIZATIONS", "64", True),
-            ("BIBLIOGRAPHY / TEAM PROFILES", "71", True)
-        ]
-
-        for item, pg, is_major in toc_items:
-            row = tbl.add_row()
-            c_item, c_pg = row.cells
-            c_item.text = item
-            c_pg.text = pg
-            bg = "F1F5F9" if is_major else "FFFFFF"
-            for c in (c_item, c_pg):
-                set_cell_background(c, bg)
-                set_cell_margins(c, top=40, bottom=40, left=80, right=80)
-                p = c.paragraphs[0]
-                p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c_item else WD_ALIGN_PARAGRAPH.RIGHT
-                p.paragraph_format.line_spacing = 1.15
-                p.paragraph_format.space_after = Pt(1)
-                for r in p.runs:
-                    r.font.name = 'Times New Roman'
-                    r.font.size = Pt(10)
-                    r.font.color.rgb = NAVY if is_major else DARK
-                    if is_major:
-                        r.bold = True
+    def create_table_of_contents_page(self):
+        self._list_page("TABLE OF CONTENTS", "Contents")
+        for level, text, bm in self.pages.get("__toc__", []):
+            self._list_line(text, bm, level)
 
     def create_list_of_figures_page(self):
-        self.add_page_break()
-        self.add_para("LIST OF FIGURES", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=14)
-
-        tbl = self.doc.add_table(rows=1, cols=2)
-        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        set_table_borders(tbl, color="CBD5E1", sz="4")
-        
-        c0, c1 = tbl.rows[0].cells
-        c0.text = "Figure Number & Title"
-        c1.text = "Page No."
-        for c in (c0, c1):
-            set_cell_background(c, "1B365D")
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c0 else WD_ALIGN_PARAGRAPH.RIGHT
-            for r in p.runs:
-                r.bold = True
-                r.font.name = 'Times New Roman'
-                r.font.size = Pt(11)
-                r.font.color.rgb = WHITE
-        set_row_header(tbl.rows[0])
-
-        figures = [
-            ("Figure 1.1: SynCura High-Level Concept & Functional Interaction Overview", "9"),
-            ("Figure 3.1: Five-Layered End-to-End System Architecture", "18"),
-            ("Figure 3.2: Context Flow Diagram (DFD Level 0 Context Diagram)", "20"),
-            ("Figure 3.3: UML Use Case Diagram for Clinicians and System Administrators", "21"),
-            ("Figure 3.4: UML Sequence Diagram for Real-Time Telemetry & Alert Dispatch", "22"),
-            ("Figure 3.5: End-to-End System Processing & Persistence Decision Flow Chart", "23"),
-            ("Figure 4.1: Structured Functional Decomposition Chart Diagram", "24"),
-            ("Figure D.1: Receiver Operating Characteristic (ROC) Validation Curves", "64"),
-            ("Figure D.2: Precision-Recall (PR) Curves Under Extreme Sepsis Imbalance", "65"),
-            ("Figure D.3: Clinical Sensitivity vs. Specificity Trade-Off by Decision Threshold", "65"),
-            ("Figure D.4: Reliability Calibration Curves Across Deciles of Predicted Risk", "66"),
-            ("Figure D.5: Normalized Confusion Matrices at Operating Decision Cutoffs", "66"),
-            ("Figure D.6: Comprehensive Benchmark Comparison (SynCura vs Baseline Models)", "67"),
-            ("Figure D.7: Component Ablation Study Across Model Configurations", "67"),
-            ("Figure D.8: Subgroup Fairness and Demographic Robustness Analysis", "68"),
-            ("Figure D.9: Two-Stage Persistence Filtering Alarm Suppression Evaluation", "68"),
-            ("Figure D.10: Global SHAP Feature Importance and Attributions Ranking", "69"),
-            ("Figure D.11: SynCura Live ICU Ward Overview Monitoring Dashboard", "69"),
-            ("Figure D.12: Bedside Profile with Real-Time Attention and SHAP Explanations", "70")
-        ]
-
-        for title, pg in figures:
-            row = tbl.add_row()
-            c_title, c_pg = row.cells
-            c_title.text = title
-            c_pg.text = pg
-            for c in (c_title, c_pg):
-                set_cell_margins(c, top=35, bottom=35, left=80, right=80)
-                p = c.paragraphs[0]
-                p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c_title else WD_ALIGN_PARAGRAPH.RIGHT
-                p.paragraph_format.line_spacing = 1.15
-                p.paragraph_format.space_after = Pt(1)
-                for r in p.runs:
-                    r.font.name = 'Times New Roman'
-                    r.font.size = Pt(10)
-                    r.font.color.rgb = DARK
+        self._list_page("LIST OF FIGURES", "Figure No. and Title")
+        for text, bm in self.pages.get("__figs__", []):
+            self._list_line(text, bm, 1)
 
     def create_list_of_tables_page(self):
-        self.add_page_break()
-        self.add_para("LIST OF TABLES", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=14)
-
-        tbl = self.doc.add_table(rows=1, cols=2)
-        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        set_table_borders(tbl, color="CBD5E1", sz="4")
-        
-        c0, c1 = tbl.rows[0].cells
-        c0.text = "Table Number & Title"
-        c1.text = "Page No."
-        for c in (c0, c1):
-            set_cell_background(c, "1B365D")
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c0 else WD_ALIGN_PARAGRAPH.RIGHT
-            for r in p.runs:
-                r.bold = True
-                r.font.name = 'Times New Roman'
-                r.font.size = Pt(11)
-                r.font.color.rgb = WHITE
-        set_row_header(tbl.rows[0])
-
-        tables = [
-            ("Table 4.1: The 12 ICU Physiological and Laboratory Features Monitored by SynCura", "28"),
-            ("Table 6.1: Test Hardware Environment Specifications", "39"),
-            ("Table 6.2: Test Software Environment Specifications", "40"),
-            ("Table 6.3: Target Deployment Platform Specifications", "40"),
-            ("Table 6.2.2.1: UTC 1.1 - Data Ingestion and CSV Parsing Test", "41"),
-            ("Table 6.2.2.2: UTC 1.2 - 90-Minute Rolling Window Tensor Generator Test", "42"),
-            ("Table 6.2.2.3: UTC 1.3 - Forward-Fill and Z-Score Normalization Test", "42"),
-            ("Table 6.2.2.4: UTC 1.4 - Attention-LSTM Forward Pass and Shape Test", "43"),
-            ("Table 6.2.2.5: UTC 1.5 - Multi-Model Logit-Averaged Ensemble Output Test", "44"),
-            ("Table 6.2.2.6: UTC 1.6 - KernelSHAP Local Feature Attribution Test", "44"),
-            ("Table 6.2.2.7: UTC 1.7 - Two-Stage Persistence Filtering Alarm Suppression Test", "45"),
-            ("Table 6.2.2.8: UTC 1.8 - WebSocket Real-Time Telemetry Broadcast Test", "46"),
-            ("Table 6.2.2.9: UTC 1.9 - Clinical Baseline NEWS2 Comparator Test", "46"),
-            ("Table 6.3.2.1: ITC 1.1 - End-to-End Vitals Ingestion to Risk Score Generation", "48"),
-            ("Table 6.3.2.2: ITC 1.2 - Bedside Profile Real-Time Attention and SHAP Rendering", "49"),
-            ("Table 6.3.2.3: ITC 1.3 - Dual-Tier Audio Siren and Escalating Visual Glow Triggering", "49"),
-            ("Table 6.3.2.4: ITC 1.4 - Clinical Simulation Scenario State Transitions", "50"),
-            ("Table 6.3.2.5: ITC 1.5 - Client-Server Telemetry Synchronization Under Network Jitter", "51"),
-            ("Table 6.3.2.6: ITC 1.6 - Model Fallback and Sparse Laboratory Handling", "51")
-        ]
-
-        for title, pg in tables:
-            row = tbl.add_row()
-            c_title, c_pg = row.cells
-            c_title.text = title
-            c_pg.text = pg
-            for c in (c_title, c_pg):
-                set_cell_margins(c, top=35, bottom=35, left=80, right=80)
-                p = c.paragraphs[0]
-                p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c == c_title else WD_ALIGN_PARAGRAPH.RIGHT
-                p.paragraph_format.line_spacing = 1.15
-                p.paragraph_format.space_after = Pt(1)
-                for r in p.runs:
-                    r.font.name = 'Times New Roman'
-                    r.font.size = Pt(10)
-                    r.font.color.rgb = DARK
+        self._list_page("LIST OF TABLES", "Table No. and Title")
+        for text, bm in self.pages.get("__tabs__", []):
+            self._list_line(text, bm, 1)
 
     def switch_to_body_section(self):
-        # Section 1: Main Chapters (Arabic Page Numbers, Headers, Footers)
-        sec1 = self.doc.add_section()
+        from docx.enum.section import WD_SECTION
+        self._pb_pending = False
+        sec1 = self.doc.add_section(WD_SECTION.NEW_PAGE)
         sec1.top_margin = Inches(0.75)
         sec1.bottom_margin = Inches(0.75)
         sec1.left_margin = Inches(1.25)
         sec1.right_margin = Inches(1.0)
         sec1.page_width = Inches(8.27)
         sec1.page_height = Inches(11.69)
+        sec1.header_distance = Inches(0.45)
+        sec1.footer_distance = Inches(0.45)
+        sec1.different_first_page_header_footer = False
         sec1.header.is_linked_to_previous = False
         sec1.footer.is_linked_to_previous = False
-        
-        # Header matching nfrr final reprt.pdf:
-        # Left: SYNCURA: PREDICTIVE ICU MONITORING SYSTEM
-        # Right: Dept. of CSE, PACE    2026-2027
-        header = sec1.header
-        p_hdr = header.paragraphs[0]
+        set_page_border(sec1)
+
+        p_hdr = sec1.header.paragraphs[0]
         p_hdr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p_hdr.paragraph_format.space_after = Pt(2)
-        
-        # Use two tabs: Left, Right
-        p_hdr.text = "SYNCURA: PREDICTIVE ICU MONITORING SYSTEM\tDept. of CSE, PACE    2026-2027"
-        for r in p_hdr.runs:
-            r.font.name = 'Times New Roman'
-            r.font.size = Pt(9)
-            r.font.color.rgb = SLATE
+        p_hdr.paragraph_format.space_after = Pt(0)
+        p_hdr.paragraph_format.line_spacing = 1.0
+        self._fmt_run(p_hdr.add_run(PROJECT_HEADER), 10, bold=True)
+        para_border(p_hdr, 'bottom')
 
-        # Add bottom border under header
-        pBdr = parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="6" w:space="1" w:color="94A3B8"/></w:pBdr>')
-        p_hdr._p.get_or_add_pPr().append(pBdr)
-
-        # Footer: Right-aligned "Page | X"
-        footer = sec1.footer
-        p_ftr = footer.paragraphs[0]
-        p_ftr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p_ftr.paragraph_format.space_before = Pt(4)
-        r_lbl = p_ftr.add_run("Page | ")
-        r_lbl.font.name = 'Times New Roman'
-        r_lbl.font.size = Pt(9.5)
-        r_lbl.font.color.rgb = SLATE
+        p_ftr = sec1.footer.paragraphs[0]
+        p_ftr.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p_ftr.paragraph_format.space_before = Pt(0)
+        p_ftr.paragraph_format.line_spacing = 1.0
+        para_border(p_ftr, 'top')
+        add_tab_stops(p_ftr, [('center', TEXT_WIDTH_TWIPS // 2, None), ('right', TEXT_WIDTH_TWIPS, None)])
+        self._fmt_run(p_ftr.add_run(f"Dept. of CSE, PACE\t{ACADEMIC_YEAR}\tPage | "), 10, bold=True)
         add_field(p_ftr, "PAGE")
-        for r in p_ftr.runs:
-            r.font.name = 'Times New Roman'
-            r.font.size = Pt(9.5)
-            r.font.color.rgb = SLATE
+        for r in p_ftr.runs[1:]:
+            self._fmt_run(r, 10, bold=True)
 
     def build_chapter_1(self):
         self.add_chapter_title("1", "INTRODUCTION")
@@ -1329,7 +1367,7 @@ class ReportBuilder:
         p_feat_intro = "SynCura monitors 12 physiological and laboratory features selected for their proven clinical correlation with ICU deterioration:"
         self.add_para(p_feat_intro)
 
-        # Feature Table 4.1
+        self.add_table_caption("The 12 ICU Physiological and Laboratory Features Monitored by SynCura")
         tbl_feat = self.doc.add_table(rows=13, cols=4)
         tbl_feat.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(tbl_feat, color="94A3B8", sz="4")
@@ -1382,8 +1420,6 @@ class ReportBuilder:
                     if c_idx == 0:
                         r.bold = True
 
-        self.add_para("Table 4.1: The 12 ICU Physiological and Laboratory Features Monitored by SynCura", bold=True, size=10,
-                      color=SLATE, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=12)
 
         self.add_h1("4.4 Dataset Description")
         p_data = (
@@ -1412,7 +1448,8 @@ class ReportBuilder:
             "   z_consensus = (1/3) * sum_{m} z_m\n"
             "   P(Deterioration) = 1 / (1 + exp(-z_consensus))\n\n"
             "4. Objective Loss Function:\n"
-            "   L(theta) = - [ w * y * log(p) + (1 - y) * log(1 - p) ], where w = 3.5 accounts for class imbalance."
+            "   L(theta) = - [ w * y * log(p) + (1 - y) * log(1 - p) ]\n"
+            "Here, the positive-class weight w = 3.5 accounts for class imbalance."
         )
         self.add_para(p_math)
 
@@ -1505,6 +1542,7 @@ class ReportBuilder:
         self.add_para(p_test_intro)
 
         # Table 6.1: Hardware Environment
+        self.add_table_caption("Test Hardware Environment Specifications")
         tbl_hw = self.doc.add_table(rows=11, cols=2)
         tbl_hw.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(tbl_hw, color="94A3B8", sz="4")
@@ -1552,10 +1590,9 @@ class ReportBuilder:
                     if c_idx == 0:
                         r.bold = True
 
-        self.add_para("Table 6.1: Test Hardware Environment Specifications", bold=True, size=10,
-                      color=SLATE, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=12)
 
         # Table 6.2: Software Environment
+        self.add_table_caption("Test Software Environment Specifications")
         tbl_sw = self.doc.add_table(rows=8, cols=2)
         tbl_sw.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(tbl_sw, color="94A3B8", sz="4")
@@ -1600,10 +1637,9 @@ class ReportBuilder:
                     if c_idx == 0:
                         r.bold = True
 
-        self.add_para("Table 6.2: Test Software Environment Specifications", bold=True, size=10,
-                      color=SLATE, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=12)
 
         # Table 6.3: Target Platform
+        self.add_table_caption("Target Deployment Platform Specifications")
         tbl_tp = self.doc.add_table(rows=4, cols=2)
         tbl_tp.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(tbl_tp, color="94A3B8", sz="4")
@@ -1644,8 +1680,6 @@ class ReportBuilder:
                     if c_idx == 0:
                         r.bold = True
 
-        self.add_para("Table 6.3: Target Deployment Platform Specifications", bold=True, size=10,
-                      color=SLATE, align=WD_ALIGN_PARAGRAPH.CENTER, space_before=4, space_after=14)
 
         self.add_h1("6.2 Unit Testing")
         p_ut_intro = (
@@ -1713,10 +1747,10 @@ class ReportBuilder:
         ]
 
         for num, nm, feat, inp, exp, act, env, rem in utc_cases:
-            self.add_h2(f"Table 6.2.2.{num.split()[-1]}: {num}")
+            self.add_table_caption(f"{num} - {nm}")
             self.add_test_case_table(num, nm, feat, inp, exp, act, env, rem)
 
-        self.add_h1("6.4 Integration Testing")
+        self.add_h1("6.3 Integration Testing")
         p_it_intro = (
             "Integration testing evaluated the end-to-end interactions between independent subsystems, verifying that data ingestion, "
             "preprocessing, ensemble inference, persistence verification, WebSocket broadcast, and frontend visual/audio rendering "
@@ -1764,10 +1798,10 @@ class ReportBuilder:
         ]
 
         for num, nm, feat, inp, exp, act, env, rem in itc_cases:
-            self.add_h2(f"Table 6.3.2.{num.split()[-1]}: {num}")
+            self.add_table_caption(f"{num} - {nm}")
             self.add_test_case_table(num, nm, feat, inp, exp, act, env, rem)
 
-        self.add_h1("6.6 Summary of Test Results")
+        self.add_h1("6.4 Summary of Test Results")
         p_t_sum = (
             "The exhaustive testing campaign successfully validated that the SynCura system satisfies all specified functional, "
             "performance, and safety requirements. All 9 Unit Test Cases and 6 Integration Test Cases attained a 100% pass rate. "
@@ -1823,9 +1857,7 @@ class ReportBuilder:
                         "Bluetooth medical wearables.", bold_prefix="5. Step-Down & Ambulatory Deployment: ")
 
     def build_references(self):
-        self.add_page_break()
-        self.add_para("REFERENCES", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=18)
+        self.add_section_title("REFERENCES")
 
         refs = [
             "[1] Z. Zheng, J. Luo, Y. Zhu, L. Du, L. Lan, X. Zhou, X. Yang, and S. Huang, “Development and validation of a dynamic real-time "
@@ -1867,22 +1899,20 @@ class ReportBuilder:
         ]
 
         for r_text in refs:
-            p = self.doc.add_paragraph()
+            p = self.new_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(8)
-            p.paragraph_format.line_spacing = 1.25
+            p.paragraph_format.line_spacing = 1.5
+            p.paragraph_format.left_indent = Inches(0.45)
+            p.paragraph_format.first_line_indent = Inches(-0.45)
             r = p.add_run(r_text)
             r.font.name = 'Times New Roman'
             r.font.size = Pt(11)
             r.font.color.rgb = DARK
 
     def build_appendix_a(self):
-        self.add_page_break()
-        self.add_para("APPENDIX A", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=6)
-        self.add_para("CORE IMPLEMENTATION CODE SNIPPETS", bold=True, size=14, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14)
+        self.add_section_title("APPENDIX A", "CORE IMPLEMENTATION CODE SNIPPETS")
 
         snippets = [
             ("Listing A.1: PyTorch Attention-Based Bidirectional LSTM Model (`ml/models.py`)",
@@ -1975,8 +2005,9 @@ class EnsemblePredictor:
         ]
 
         for title, code in snippets:
-            self.add_para(title, bold=True, size=11, color=NAVY, space_before=8, space_after=3)
-            p_box = self.doc.add_paragraph()
+            lp = self.add_para(title, bold=True, size=11, align=WD_ALIGN_PARAGRAPH.LEFT, space_before=8, space_after=3)
+            lp.paragraph_format.keep_with_next = True
+            p_box = self.new_paragraph()
             p_box.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p_box.paragraph_format.space_before = Pt(0)
             p_box.paragraph_format.space_after = Pt(8)
@@ -1992,105 +2023,29 @@ class EnsemblePredictor:
             shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="F1F5F9"/>')
             p_box._p.get_or_add_pPr().append(shd)
 
-    def build_appendix_b(self):
-        self.add_page_break()
-        self.add_para("APPENDIX B", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=6)
-        self.add_para("LIST OF SYSTEM FIGURES", bold=True, size=14, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14)
-
-        p = self.doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.line_spacing = 1.3
-        fig_text = (
-            "• Figure 1.1: SynCura High-Level Concept & Functional Interaction Overview\n"
-            "• Figure 3.1: Five-Layered End-to-End System Architecture\n"
-            "• Figure 3.2: Context Flow Diagram (DFD Level 0 Context Diagram)\n"
-            "• Figure 3.3: UML Use Case Diagram for Clinicians and System Administrators\n"
-            "• Figure 3.4: UML Sequence Diagram for Real-Time Telemetry & Alert Dispatch\n"
-            "• Figure 3.5: End-to-End System Processing & Persistence Decision Flow Chart\n"
-            "• Figure 4.1: Structured Functional Decomposition Chart Diagram\n"
-            "• Figure D.1: Receiver Operating Characteristic (ROC) Validation Curves\n"
-            "• Figure D.2: Precision-Recall (PR) Curves Under Extreme Sepsis Imbalance\n"
-            "• Figure D.3: Clinical Sensitivity vs. Specificity Trade-Off by Decision Threshold\n"
-            "• Figure D.4: Reliability Calibration Curves Across Deciles of Predicted Risk\n"
-            "• Figure D.5: Normalized Confusion Matrices at Operating Decision Cutoffs\n"
-            "• Figure D.6: Comprehensive Benchmark Comparison (SynCura vs Baseline Models)\n"
-            "• Figure D.7: Component Ablation Study Across Model Configurations\n"
-            "• Figure D.8: Subgroup Fairness and Demographic Robustness Analysis\n"
-            "• Figure D.9: Two-Stage Persistence Filtering Alarm Suppression Evaluation\n"
-            "• Figure D.10: Global SHAP Feature Importance and Attributions Ranking\n"
-            "• Figure D.11: SynCura Live ICU Ward Overview Monitoring Dashboard\n"
-            "• Figure D.12: Bedside Profile with Real-Time Attention and SHAP Explanations"
-        )
-        r = p.add_run(fig_text)
-        r.font.name = 'Times New Roman'
-        r.font.size = Pt(11)
-        r.font.color.rgb = DARK
-
-    def build_appendix_c(self):
-        self.add_page_break()
-        self.add_para("APPENDIX C", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=6)
-        self.add_para("LIST OF SYSTEM TABLES", bold=True, size=14, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14)
-
-        p = self.doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.line_spacing = 1.3
-        tbl_text = (
-            "• Table 4.1: The 12 ICU Physiological and Laboratory Features Monitored by SynCura\n"
-            "• Table 6.1: Test Hardware Environment Specifications\n"
-            "• Table 6.2: Test Software Environment Specifications\n"
-            "• Table 6.3: Target Deployment Platform Specifications\n"
-            "• Table 6.2.2.1: UTC 1.1 - Data Ingestion and CSV Telemetry Parsing\n"
-            "• Table 6.2.2.2: UTC 1.2 - 90-Minute Rolling Window Buffer Management\n"
-            "• Table 6.2.2.3: UTC 1.3 - Missing Value Forward-Fill and Normalization\n"
-            "• Table 6.2.2.4: UTC 1.4 - Attention-LSTM Forward Pass and Shape Test\n"
-            "• Table 6.2.2.5: UTC 1.5 - Multi-Model Logit-Averaged Ensemble Output\n"
-            "• Table 6.2.2.6: UTC 1.6 - KernelSHAP Local Feature Attribution Test\n"
-            "• Table 6.2.2.7: UTC 1.7 - Two-Stage Persistence Filtering Alarm Suppression\n"
-            "• Table 6.2.2.8: UTC 1.8 - WebSocket Telemetry Payload Broadcasting\n"
-            "• Table 6.2.2.9: UTC 1.9 - Clinical Baseline NEWS2 Comparator Test\n"
-            "• Table 6.3.2.1: ITC 1.1 - End-to-End Vitals Ingestion to Risk Score Generation\n"
-            "• Table 6.3.2.2: ITC 1.2 - Bedside Profile Real-Time Attention and SHAP Rendering\n"
-            "• Table 6.3.2.3: ITC 1.3 - Dual-Tier Audio Siren and Escalating Visual Glow Triggering\n"
-            "• Table 6.3.2.4: ITC 1.4 - Clinical Simulation Scenario State Transitions\n"
-            "• Table 6.3.2.5: ITC 1.5 - Client-Server Telemetry Synchronization Under Jitter\n"
-            "• Table 6.3.2.6: ITC 1.6 - Model Fallback and Sparse Laboratory Handling"
-        )
-        r = p.add_run(tbl_text)
-        r.font.name = 'Times New Roman'
-        r.font.size = Pt(11)
-        r.font.color.rgb = DARK
-
     def build_appendix_d(self):
-        self.add_page_break()
-        self.add_para("APPENDIX D", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=6)
-        self.add_para("RESULTS AND VISUALIZATIONS", bold=True, size=14, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0, space_after=14)
+        self.add_section_title("APPENDIX B", "RESULTS AND VISUALIZATIONS")
 
         res_figures = [
-            ("fig1_roc_curves.png", "Figure D.1: Receiver Operating Characteristic (ROC) Validation Curves",
+            ("fig1_roc_curves.png", "Figure B.1: Receiver Operating Characteristic (ROC) Validation Curves",
              "Validation AUROC of 0.840 (95% CI: 0.831–0.849) demonstrates remarkable diagnostic discrimination superior to baseline NEWS2 (0.612)."),
-            ("fig2_pr_curves.png", "Figure D.2: Precision-Recall (PR) Curves Under Extreme Sepsis Imbalance",
+            ("fig2_pr_curves.png", "Figure B.2: Precision-Recall (PR) Curves Under Extreme Sepsis Imbalance",
              "SynCura maintains an AUPRC of 0.485 across high-imbalance patient subsets, avoiding the precision collapse typical of logistic models."),
-            ("fig3_threshold_tradeoffs.png", "Figure D.3: Clinical Sensitivity vs. Specificity Trade-Off by Decision Threshold",
+            ("fig3_threshold_tradeoffs.png", "Figure B.3: Clinical Sensitivity vs. Specificity Trade-Off by Decision Threshold",
              "Demonstrating the clinical operating point at threshold theta = 0.50 delivering 85.2% sensitivity and 81.4% specificity."),
-            ("fig4_calibration_curves.png", "Figure D.4: Reliability Calibration Curves Across Deciles of Predicted Risk",
+            ("fig4_calibration_curves.png", "Figure B.4: Reliability Calibration Curves Across Deciles of Predicted Risk",
              "Calibration curves show excellent alignment with empirical mortality rates across risk deciles."),
-            ("fig5_confusion_matrices.png", "Figure D.5: Normalized Confusion Matrices at Operating Decision Cutoffs",
+            ("fig5_confusion_matrices.png", "Figure B.5: Normalized Confusion Matrices at Operating Decision Cutoffs",
              "Evaluating true-positive capture and false-alarm suppression under operating cutoffs."),
-            ("fig6_benchmark_comparison.png", "Figure D.6: Comprehensive Benchmark Comparison",
+            ("fig6_benchmark_comparison.png", "Figure B.6: Comprehensive Benchmark Comparison",
              "Comparative multi-metric evaluation against clinical baseline NEWS2, Logistic Regression, XGBoost, and standard GRU."),
-            ("fig7_ablation_study.png", "Figure D.7: Component Ablation Study Across Model Configurations",
+            ("fig7_ablation_study.png", "Figure B.7: Component Ablation Study Across Model Configurations",
              "Demonstrates significant incremental gains provided by Bidirectional units (+0.021 AUROC) and Attention weighting (+0.034 AUROC)."),
-            ("fig8_subgroup_fairness.png", "Figure D.8: Subgroup Fairness and Demographic Robustness Analysis",
+            ("fig8_subgroup_fairness.png", "Figure B.8: Subgroup Fairness and Demographic Robustness Analysis",
              "Fairness metrics confirm consistent AUROC performance across diverse age cohorts and admission diagnoses."),
-            ("fig9_persistence_filtering.png", "Figure D.9: Two-Stage Persistence Filtering Alarm Suppression Evaluation",
+            ("fig9_persistence_filtering.png", "Figure B.9: Two-Stage Persistence Filtering Alarm Suppression Evaluation",
              "Quantifying the 76.4% reduction in false-positive alarm triggers achieved by enforcing K=2 consecutive confirmation hits."),
-            ("fig10_shap_importance.png", "Figure D.10: Global SHAP Feature Importance and Attributions Ranking",
+            ("fig10_shap_importance.png", "Figure B.10: Global SHAP Feature Importance and Attributions Ranking",
              "Global SHAP summary ranking GCS, Heart Rate, Respiration Rate, and Blood Pressure as the most decisive physiological drivers.")
         ]
 
@@ -2100,9 +2055,9 @@ class EnsemblePredictor:
 
         # UI Screenshots
         ui_figures = [
-            ("dashboard-live.png", "Figure D.11: SynCura Live ICU Ward Overview Monitoring Dashboard",
+            ("dashboard-live.png", "Figure B.11: SynCura Live ICU Ward Overview Monitoring Dashboard",
              "Multi-bed live station display showing simultaneous telemetry cards, sparklines, and status badges."),
-            ("bed-profile-explain.png", "Figure D.12: Bedside Profile with Real-Time Attention and SHAP Explanations",
+            ("bed-profile-explain.png", "Figure B.12: Bedside Profile with Real-Time Attention and SHAP Explanations",
              "Detailed patient telemetry drawer rendering temporal attention weights and local SHAP feature waterfall attribution.")
         ]
 
@@ -2111,9 +2066,7 @@ class EnsemblePredictor:
             self.add_image_figure(fpath, ftitle, fdesc, width=Inches(5.4))
 
     def build_bibliography(self):
-        self.add_page_break()
-        self.add_para("BIBLIOGRAPHY / TEAM PROFILES", bold=True, size=16, color=NAVY,
-                      align=WD_ALIGN_PARAGRAPH.CENTER, space_before=12, space_after=18)
+        self.add_section_title("BIBLIOGRAPHY / TEAM PROFILES")
 
         tbl = self.doc.add_table(rows=2, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -2223,22 +2176,78 @@ class EnsemblePredictor:
         print("19. Assembling Appendix A: Core Code...")
         self.build_appendix_a()
         
-        print("20. Assembling Appendix B: List of Figures...")
-        self.build_appendix_b()
-        
-        print("21. Assembling Appendix C: List of Tables...")
-        self.build_appendix_c()
-        
-        print("22. Assembling Appendix D: Results & Visualizations...")
+        print("20. Assembling Appendix B: Results & Visualizations...")
         self.build_appendix_d()
         
         print("23. Assembling Bibliography / Team Profiles...")
         self.build_bibliography()
         
-        print(f"Saving final report to: {OUT_DOCX}")
+        finalize_tables(self.doc)
+        fix_schema_order(self.doc.element)
+        for sec in self.doc.sections:
+            for part in (sec.header, sec.footer):
+                if not part.is_linked_to_previous:
+                    fix_schema_order(part._element)
+        print(f"Saving report to: {OUT_DOCX}")
         self.doc.save(OUT_DOCX)
-        print("Report generation completed successfully!")
+
+
+def _norm(text):
+    return " ".join(text.replace("\u00ad", "").split())
+
+
+def render_page_texts(docx_path):
+    with _tempfile.TemporaryDirectory() as tmp:
+        _subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, docx_path],
+                        check=True, capture_output=True)
+        pdf = os.path.join(tmp, os.path.splitext(os.path.basename(docx_path))[0] + ".pdf")
+        out = _subprocess.run(["pdftotext", "-layout", pdf, "-"], check=True, capture_output=True, text=True).stdout
+    return [_norm(pg) for pg in out.split("\f")]
+
+
+def measure_pages(builder, page_texts):
+    body_start = next(i for i, t in enumerate(page_texts) if "Dept. of CSE, PACE" in t)
+    pages = {"__toc__": builder.toc, "__figs__": builder.figs, "__tabs__": builder.tabs}
+
+    def locate(entries, key_of):
+        cursor = body_start
+        for entry in entries:
+            label, bm = entry[-2], entry[-1]
+            key = _norm(key_of(label))
+            hit = next((i for i in range(cursor, len(page_texts)) if key in page_texts[i]), None)
+            if hit is None:
+                print(f"[WARN] could not locate '{key}' in rendered pages")
+                continue
+            pages[bm] = hit + 1
+            cursor = hit
+
+    def toc_key(label):
+        m = _re.match(r"^(\d+)\. ", label)
+        if m:
+            return f"CHAPTER {m.group(1)}"
+        return label.split(": ")[0] if label.startswith("APPENDIX") else label
+
+    locate(builder.toc, toc_key)
+    locate(builder.figs, lambda l: l)
+    locate(builder.tabs, lambda l: l)
+    return pages
+
+
+def build_report(max_passes=5):
+    pages = {}
+    for attempt in range(1, max_passes + 1):
+        print(f"--- build pass {attempt} ---")
+        builder = ReportBuilder(pages)
+        builder.build_and_save()
+        new_pages = measure_pages(builder, render_page_texts(OUT_DOCX))
+        stable = {k: v for k, v in new_pages.items() if not k.startswith("__")} == \
+                 {k: v for k, v in pages.items() if not k.startswith("__")} and attempt > 1
+        pages = new_pages
+        if stable:
+            print("Page numbers stable; report generation completed successfully!")
+            return
+    print("[WARN] page numbers did not stabilise; run again or update fields in Word (Ctrl+A, F9)")
+
 
 if __name__ == "__main__":
-    builder = ReportBuilder()
-    builder.build_and_save()
+    build_report()
