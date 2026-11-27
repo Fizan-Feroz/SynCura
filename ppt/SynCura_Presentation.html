@@ -72,15 +72,47 @@ body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: anti
 .slide {
   position: absolute; inset: 0;
   visibility: hidden; opacity: 0; pointer-events: none;
-  transform: translateX(48px);
-  transition: opacity .5s var(--ease), transform .55s var(--ease), visibility 0s linear .55s;
+  transform: translateX(64px) scale(.985);
+  transition: opacity .52s var(--ease), transform .6s var(--ease), visibility 0s linear .6s;
 }
-.slide.prev-out { transform: translateX(-48px); }
+.slide.prev-out { transform: translateX(-64px) scale(.985); }
 .slide.active {
   visibility: visible; opacity: 1; pointer-events: auto;
-  transform: translateX(0);
-  transition: opacity .5s var(--ease), transform .55s var(--ease), visibility 0s;
+  transform: translateX(0) scale(1);
+  transition: opacity .52s var(--ease), transform .6s var(--ease), visibility 0s;
 }
+
+/* Persistent Morphing Stage Elements */
+#morphNum {
+  position: absolute;
+  font: 700 180px/.85 var(--display);
+  color: rgba(15,42,51,.06);
+  letter-spacing: -.04em;
+  pointer-events: none;
+  z-index: 1;
+  transition: left .75s var(--ease), top .75s var(--ease), font-size .75s var(--ease), color .55s var(--ease), opacity .55s var(--ease);
+}
+#stage.dark #morphNum { color: rgba(67,214,196,.11); }
+#morphBracket {
+  position: absolute;
+  border: 2px solid rgba(11,110,128,.22);
+  pointer-events: none;
+  z-index: 2;
+  transition: left .75s var(--ease), top .75s var(--ease), width .75s var(--ease), height .75s var(--ease), border-color .55s var(--ease), opacity .55s var(--ease);
+}
+#stage.dark #morphBracket { border-color: rgba(67,214,196,.25); }
+#morphTrack {
+  position: absolute; left: 120px; width: 1680px; height: 2px;
+  background: var(--line); pointer-events: none; z-index: 2;
+  transition: top .7s var(--ease), opacity .5s var(--ease), background .5s var(--ease);
+}
+#stage.dark #morphTrack { background: #143331; }
+#morphDot {
+  position: absolute; top: -4px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--brand);
+  transition: left .75s var(--ease), background .5s var(--ease);
+}
+#stage.dark #morphDot { background: var(--monitor-brand); }
 .slide .notes { display: none; }
 .slide.dark { color: var(--monitor-ink); }
 
@@ -231,16 +263,16 @@ code, .mono { font-family: var(--code); }
 
 /* Hero Metric & Arc */
 .hero-row { display: flex; align-items: center; gap: 40px; margin-top: 24px; }
-.mega { font: 700 210px/.85 var(--display); color: var(--monitor-brand); letter-spacing: -.03em; }
-.auc-ring { width: 190px; height: 190px; flex: 0 0 auto; }
+.mega { font: 700 196px/.85 var(--display); color: var(--monitor-brand); letter-spacing: -.02em; font-variant-numeric: tabular-nums; min-width: 560px; }
+.auc-ring { width: 184px; height: 184px; flex: 0 0 auto; }
 .auc-ring circle.bg { fill: none; stroke: #143331; stroke-width: 14; }
 .auc-ring circle.fg {
   fill: none; stroke: #3DF08E; stroke-width: 14; stroke-linecap: butt;
-  stroke-dasharray: 502; stroke-dashoffset: 502;
+  stroke-dasharray: 502.6; stroke-dashoffset: 502.6;
   transform: rotate(-90deg); transform-origin: 50% 50%;
-  transition: stroke-dashoffset 1.3s var(--ease) .25s;
+  transition: stroke-dashoffset 1.1s var(--ease) .15s;
 }
-.slide.active .auc-ring circle.fg { stroke-dashoffset: 76.6; }
+.slide.active .auc-ring circle.fg { stroke-dashoffset: 76.7; }
 
 /* Interactive Controls */
 .ctl { display: flex; align-items: center; gap: 20px; margin: 18px 0; }
@@ -270,6 +302,9 @@ code, .mono { font-family: var(--code); }
 <div id="stage">
   <div id="bgMonitor"></div>
   <div id="bgGrid"></div>
+  <div id="morphNum">00</div>
+  <div id="morphBracket"></div>
+  <div id="morphTrack"><div id="morphDot"></div></div>
 
   <!-- SLIDE 1: COVER -->
   <section class="slide" data-dark="0">
@@ -554,10 +589,9 @@ code, .mono { font-family: var(--code); }
   <!-- SLIDE 8: HERO RESULT (DARK MONITOR + ANIMATED GAUGE) -->
   <section class="slide dark" data-dark="1">
     <aside class="notes">On the unseen 706-patient PhysioNet 2012 Set-B holdout (16,944 windows, 0% patient leakage), our Level 3 Hybrid Ensemble achieves 0.8473 AUROC — up from 0.834 baseline. We also report the deployed v2 ensemble numbers honestly: 0.840 val and 0.834 fresh Set-B holdout.</aside>
-    <div class="div-num">07</div>
-    <div class="col-l" style="top:230px">
+    <div class="col-l" style="top:210px;width:820px">
       <div class="kick r" style="--d:60ms">Experimental Results</div>
-      <div class="hero-row r" style="--d:140ms">
+      <div class="hero-row r" style="--d:120ms">
         <div class="mega cnt-dec" data-to="0.8473">0.8473</div>
         <svg class="auc-ring" viewBox="0 0 200 200">
           <circle class="bg" cx="100" cy="100" r="80"/>
@@ -565,9 +599,9 @@ code, .mono { font-family: var(--code); }
           <text x="100" y="106" text-anchor="middle" fill="#E3F4EF" font-family="Consolas" font-size="22" font-weight="700">AUROC</text>
         </svg>
       </div>
-      <p class="lead r" style="--d:240ms;margin-top:18px;color:#fff"><b>Holdout AUROC</b> on 706 unseen PhysioNet 2012 Set-B patients (16,944 windows, 0% leakage).</p>
+      <p class="lead r" style="--d:220ms;margin-top:20px;color:#fff"><b>Holdout AUROC</b> on 706 unseen PhysioNet 2012 Set-B patients (16,944 windows, 0% leakage).</p>
     </div>
-    <div class="col-r" style="top:250px">
+    <div class="col-r" style="top:230px;width:780px">
       <div class="panel r" style="--d:220ms;margin-bottom:22px">
         <h3>Level 3 Hybrid Ensemble Highlights</h3>
         <ul style="padding-left:24px;margin-top:10px">
@@ -735,15 +769,34 @@ function countUp(slide) {
   });
   slide.querySelectorAll('.cnt-dec').forEach(el => {
     const to = parseFloat(el.dataset.to);
+    const from = 0.7000;
     const t0 = performance.now();
     (function f(t) {
-      const k = Math.min(1, (t - t0) / 1000);
+      const k = Math.min(1, (t - t0) / 950);
       const ease = 1 - Math.pow(1 - k, 3);
-      el.textContent = (to * ease).toFixed(4);
+      el.textContent = (from + (to - from) * ease).toFixed(4);
       if (k < 1) requestAnimationFrame(f);
     })(t0);
   });
 }
+
+const MORPH = [
+  { num:'00', nl:'1520px', nt:'170px', ns:'240px', no:'0.05', bl:'112px', bt:'828px', bw:'1696px', bh:'166px', bo:'1', ty:'802px' },
+  { num:'01', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'962px',  bt:'262px', bw:'846px',  bh:'498px', bo:'1', ty:'234px' },
+  { num:'02', nl:'100px',  nt:'90px',  ns:'480px', no:'0.12', bl:'912px',  bt:'232px', bw:'896px',  bh:'612px', bo:'1', ty:'210px' },
+  { num:'03', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'112px',  bt:'262px', bw:'1696px', bh:'438px', bo:'1', ty:'234px' },
+  { num:'04', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'112px',  bt:'262px', bw:'1696px', bh:'364px', bo:'1', ty:'234px' },
+  { num:'05', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'112px',  bt:'262px', bw:'1696px', bh:'224px', bo:'1', ty:'234px' },
+  { num:'06', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'962px',  bt:'262px', bw:'846px',  bh:'468px', bo:'1', ty:'234px' },
+  { num:'07', nl:'90px',   nt:'90px',  ns:'480px', no:'0.11', bl:'112px',  bt:'202px', bw:'836px',  bh:'390px', bo:'1', ty:'186px' },
+  { num:'08', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'1052px', bt:'262px', bw:'756px',  bh:'458px', bo:'1', ty:'234px' },
+  { num:'09', nl:'1560px', nt:'70px',  ns:'170px', no:'0.07', bl:'112px',  bt:'262px', bw:'1696px', bh:'390px', bo:'1', ty:'234px' },
+  { num:'10', nl:'1560px', nt:'70px',  ns:'170px', no:'0.10', bl:'112px',  bt:'262px', bw:'1696px', bh:'98px',  bo:'1', ty:'234px' }
+];
+const mNum = document.getElementById('morphNum');
+const mBrk = document.getElementById('morphBracket');
+const mTrk = document.getElementById('morphTrack');
+const mDot = document.getElementById('morphDot');
 
 function go(idx) {
   const next = Math.max(0, Math.min(slides.length - 1, idx));
@@ -759,6 +812,14 @@ function go(idx) {
   pageno.textContent = String(cur + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
   const note = slides[cur].querySelector('.notes');
   notesPanel.textContent = note ? note.textContent : '';
+
+  const m = MORPH[cur];
+  mNum.textContent = m.num;
+  mNum.style.left = m.nl; mNum.style.top = m.nt; mNum.style.fontSize = m.ns; mNum.style.opacity = m.no;
+  mBrk.style.left = m.bl; mBrk.style.top = m.bt; mBrk.style.width = m.bw; mBrk.style.height = m.bh; mBrk.style.opacity = m.bo;
+  mTrk.style.top = m.ty;
+  mDot.style.left = (cur / (slides.length - 1) * 1670) + 'px';
+
   countUp(slides[cur]);
   const anim = slides[cur].dataset.anim;
   if (anim === 'traj') animateTrajectory();
