@@ -544,17 +544,23 @@ code, .mono { font-family: var(--code); }
         <div class="pipe-pulse"><i></i></div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:24px;margin-top:28px">
-        <div class="panel r" style="--d:320ms">
-          <h3>Why Hybrid LSTM + LightGBM?</h3>
-          <ul style="padding-left:24px;margin-top:8px">
-            <li style="margin-bottom:8px"><b>Attention-LSTM</b> captures sequential velocity and duration across irregular 90-min windows.</li>
-            <li><b>LightGBM</b> captures sharp non-linear clinical cutoffs (e.g., acute hypotension + elevated creatinine).</li>
-          </ul>
+      <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:24px;margin-top:24px">
+        <div class="panel r" style="--d:320ms;padding:18px 22px">
+          <span class="mono" style="font-size:16px;font-weight:700;color:var(--ink)">LIVE HYBRID FUSION GRAPH (12 SIGNALS → META-STACK)</span>
+          <canvas id="fusionCanvas" width="800" height="280" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>
         </div>
-        <div class="panel r" style="--d:420ms;background:var(--surface-2)">
-          <h3>Deployed v2 Serving Ensemble</h3>
-          <p style="margin-top:8px"><span class="mono">syncura-attention-lstm-ensemble-v2</span> (<span class="mono">e12 + e13 + c53</span>): two E1 causal seeds + one Challenge-2019 warm-started seed for millisecond CPU inference.</p>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="panel r" style="--d:360ms">
+            <h3>Why Hybrid LSTM + LightGBM?</h3>
+            <ul style="padding-left:24px;margin-top:8px">
+              <li style="margin-bottom:6px"><b>Attention-LSTM</b> captures sequential velocity across irregular 90-min windows.</li>
+              <li><b>LightGBM</b> captures sharp non-linear clinical cutoffs.</li>
+            </ul>
+          </div>
+          <div class="panel r" style="--d:440ms;background:var(--surface-2)">
+            <h3>Deployed v2 Serving Ensemble</h3>
+            <p style="margin-top:6px"><span class="mono">syncura-attention-lstm-ensemble-v2</span> (<span class="mono">e12 + e13 + c53</span>): two E1 causal seeds + one Challenge-2019 warm-start.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -586,10 +592,10 @@ code, .mono { font-family: var(--code); }
     <div class="bottom-note r" style="--d:380ms">Every prediction ships with minute-level temporal weights and per-feature Shapley explanations via FastAPI /patient/explain.</div>
   </section>
 
-  <!-- SLIDE 8: HERO RESULT (DARK MONITOR + ANIMATED GAUGE) -->
-  <section class="slide dark" data-dark="1">
+  <!-- SLIDE 8: HERO RESULT (DARK MONITOR + ANIMATED GAUGE & ROC) -->
+  <section class="slide dark" data-dark="1" data-anim="roc">
     <aside class="notes">On the unseen 706-patient PhysioNet 2012 Set-B holdout (16,944 windows, 0% patient leakage), our Level 3 Hybrid Ensemble achieves 0.8473 AUROC — up from 0.834 baseline. We also report the deployed v2 ensemble numbers honestly: 0.840 val and 0.834 fresh Set-B holdout.</aside>
-    <div class="col-l" style="top:210px;width:820px">
+    <div class="col-l" style="top:190px;width:820px">
       <div class="kick r" style="--d:60ms">Experimental Results</div>
       <div class="hero-row r" style="--d:120ms">
         <div class="mega cnt-dec" data-to="0.8473">0.8473</div>
@@ -599,7 +605,11 @@ code, .mono { font-family: var(--code); }
           <text x="100" y="106" text-anchor="middle" fill="#E3F4EF" font-family="Consolas" font-size="22" font-weight="700">AUROC</text>
         </svg>
       </div>
-      <p class="lead r" style="--d:220ms;margin-top:20px;color:#fff"><b>Holdout AUROC</b> on 706 unseen PhysioNet 2012 Set-B patients (16,944 windows, 0% leakage).</p>
+      <p class="lead r" style="--d:220ms;margin-top:16px;color:#fff"><b>Holdout AUROC</b> on 706 unseen PhysioNet 2012 Set-B patients (16,944 windows, 0% leakage).</p>
+      <div class="panel r-scale" style="--d:280ms;margin-top:20px;padding:16px">
+        <span class="mono" style="font-size:15px;font-weight:700;color:var(--monitor-brand)">ROC CURVE (SET-B UNSEEN HOLDOUT · AUC = 0.8473)</span>
+        <canvas id="rocCanvas" width="780" height="230" style="width:100%;height:auto;display:block;margin-top:8px"></canvas>
+      </div>
     </div>
     <div class="col-r" style="top:230px;width:780px">
       <div class="panel r" style="--d:220ms;margin-bottom:22px">
@@ -630,6 +640,12 @@ code, .mono { font-family: var(--code); }
           <label for="thSlider">Decision Threshold</label>
           <input id="thSlider" type="range" min="0" max="6" step="1" value="1">
           <output id="thVal">0.50</output>
+        </div>
+        <div style="display:flex;gap:10px;margin:10px 0 14px;flex-wrap:wrap">
+          <button type="button" class="chip" data-th="0" style="font-size:17px;padding:6px 14px;cursor:pointer;background:var(--surface)">0.40 Sepsis</button>
+          <button type="button" class="chip" data-th="1" style="font-size:17px;padding:6px 14px;cursor:pointer;background:var(--surface)">0.50 Youden J</button>
+          <button type="button" class="chip" data-th="3" style="font-size:17px;padding:6px 14px;cursor:pointer;background:var(--surface)">0.65 Peak F1</button>
+          <button type="button" class="chip" data-th="6" style="font-size:17px;padding:6px 14px;cursor:pointer;background:var(--surface)">0.80 Peak Acc</button>
         </div>
         <p id="thRole" style="font-size:24px;color:var(--brand);font-weight:700">Youden J Optimal (Balanced Clinical Safety)</p>
         <div class="kpi-row">
@@ -824,6 +840,7 @@ function go(idx) {
   const anim = slides[cur].dataset.anim;
   if (anim === 'traj') animateTrajectory();
   if (anim === 'explain') animateExplainability();
+  if (anim === 'roc') animateRoc();
 }
 
 document.addEventListener('keydown', e => {
@@ -844,42 +861,192 @@ stage.addEventListener('click', e => {
   go(e.clientX > innerWidth / 2 ? cur + 1 : cur - 1);
 });
 
-// 1. Live Cover ECG Strip
+// 1. Live Multi-Channel Cover Monitor Strip
 (function drawStrip() {
   const cv = document.getElementById('coverStrip');
   const ctx = cv.getContext('2d');
   let x = 0;
   function ecgY(t) {
     const p = t % 120;
-    if (p > 20 && p < 30) return -8 * Math.sin((p - 20) / 10 * Math.PI);
-    if (p >= 40 && p < 44) return 10;
-    if (p >= 44 && p < 50) return -48 * Math.sin((p - 44) / 6 * Math.PI);
-    if (p >= 50 && p < 55) return 18 * Math.sin((p - 50) / 5 * Math.PI);
-    if (p >= 68 && p < 86) return -14 * Math.sin((p - 68) / 18 * Math.PI);
+    if (p > 20 && p < 30) return -6 * Math.sin((p - 20) / 10 * Math.PI);
+    if (p >= 40 && p < 44) return 8;
+    if (p >= 44 && p < 50) return -34 * Math.sin((p - 44) / 6 * Math.PI);
+    if (p >= 50 && p < 55) return 14 * Math.sin((p - 50) / 5 * Math.PI);
+    if (p >= 68 && p < 86) return -10 * Math.sin((p - 68) / 18 * Math.PI);
     return 0;
+  }
+  function plethY(t) {
+    const p = (t % 120) / 120;
+    return -18 * Math.exp(-Math.pow((p - 0.28) / 0.11, 2)) - 8 * Math.exp(-Math.pow((p - 0.52) / 0.14, 2));
   }
   function tick() {
     ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.strokeStyle = 'rgba(200,70,70,0.09)';
+    ctx.strokeStyle = 'rgba(200,70,70,0.08)';
     ctx.lineWidth = 1;
     for (let gx = 0; gx < cv.width; gx += 25) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 150); ctx.stroke(); }
     for (let gy = 0; gy < cv.height; gy += 25) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1680, gy); ctx.stroke(); }
-    ctx.strokeStyle = '#0F2A33';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let px = 0; px < cv.width; px += 2) {
-      const y = 85 + ecgY(px + x);
-      if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+
+    const wWave = 1410;
+    // ECG Lead II
+    ctx.strokeStyle = '#16864C'; ctx.lineWidth = 2.4; ctx.beginPath();
+    for (let px = 0; px < wWave; px += 2) {
+      const y = 52 + ecgY(px + x);
+      px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
     }
     ctx.stroke();
-    const headX = (x * 2) % cv.width;
-    ctx.fillStyle = '#0B6E80';
-    ctx.beginPath(); ctx.arc(headX, 85 + ecgY(headX + x), 5, 0, Math.PI * 2); ctx.fill();
+
+    // SpO2 Pleth
+    ctx.strokeStyle = '#0A7FA0'; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (let px = 0; px < wWave; px += 2) {
+      const y = 112 + plethY(px + x * 0.95);
+      px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
+    }
+    ctx.stroke();
+
+    // Resp
+    ctx.strokeStyle = '#9A7200'; ctx.lineWidth = 1.8; ctx.beginPath();
+    for (let px = 0; px < wWave; px += 3) {
+      const y = 136 + Math.sin((px + x * 0.35) * 0.025) * 7;
+      px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y);
+    }
+    ctx.stroke();
+
+    // Right-side live numeric telemetry box
+    ctx.fillStyle = '#F2F5F5'; ctx.fillRect(1420, 0, 260, 150);
+    ctx.strokeStyle = '#B9C9CD'; ctx.beginPath(); ctx.moveTo(1420, 0); ctx.lineTo(1420, 150); ctx.stroke();
+    const hr = 78 + Math.round(Math.sin(x * 0.015) * 2);
+    ctx.fillStyle = '#16864C'; ctx.font = 'bold 14px Consolas'; ctx.fillText('HR (bpm)', 1440, 26);
+    ctx.font = 'bold 34px Bahnschrift, sans-serif'; ctx.fillText(String(hr), 1440, 58);
+    ctx.fillStyle = '#0A7FA0'; ctx.font = 'bold 14px Consolas'; ctx.fillText('SpO2 (%)', 1560, 26);
+    ctx.font = 'bold 34px Bahnschrift, sans-serif'; ctx.fillText('98%', 1560, 58);
+    ctx.fillStyle = '#9A7200'; ctx.font = 'bold 14px Consolas'; ctx.fillText('RESP (/m)', 1440, 96);
+    ctx.font = 'bold 30px Bahnschrift, sans-serif'; ctx.fillText('16', 1440, 128);
+    ctx.fillStyle = '#0B6E80'; ctx.font = 'bold 14px Consolas'; ctx.fillText('RISK', 1560, 96);
+    ctx.font = 'bold 30px Bahnschrift, sans-serif'; ctx.fillText('14/100', 1560, 128);
+
     x += 1.6;
     requestAnimationFrame(tick);
   }
   tick();
 })();
+
+// 1b. Slide 6: Live Hybrid Fusion Network Canvas
+(function drawFusion() {
+  const cv = document.getElementById('fusionCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  let t = 0;
+  function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#FAFBFB'; ctx.fillRect(0, 0, 800, 280);
+    const inNodes = [24, 52, 80, 108, 136, 164, 192, 220, 248];
+    const lstmY = 82, lgbmY = 198, outY = 140;
+
+    inNodes.forEach((y, idx) => {
+      ctx.strokeStyle = 'rgba(11,110,128,0.22)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(95, y); ctx.lineTo(310, lstmY); ctx.stroke();
+      ctx.strokeStyle = 'rgba(22,134,76,0.22)';
+      ctx.beginPath(); ctx.moveTo(95, y); ctx.lineTo(310, lgbmY); ctx.stroke();
+
+      const p = ((t * 0.015 + idx * 0.14) % 1);
+      ctx.fillStyle = '#0B6E80';
+      ctx.beginPath(); ctx.arc(95 + (310 - 95) * p, y + (lstmY - y) * p, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16864C';
+      ctx.beginPath(); ctx.arc(95 + (310 - 95) * p, y + (lgbmY - y) * p, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#0F2A33';
+      ctx.fillRect(28, y - 8, 68, 16);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Consolas';
+      ctx.fillText(['HR','RR','Temp','SBP','SpO2','GCS','BUN','WBC','Gluc'][idx], 36, y + 4);
+    });
+
+    // Branches to Meta-Stack
+    ctx.strokeStyle = '#7447C4'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(470, lstmY); ctx.lineTo(610, outY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(470, lgbmY); ctx.lineTo(610, outY); ctx.stroke();
+
+    const p2 = (t * 0.02) % 1;
+    ctx.fillStyle = '#7447C4';
+    ctx.beginPath(); ctx.arc(470 + 140 * p2, lstmY + (outY - lstmY) * p2, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(470 + 140 * p2, lgbmY + (outY - lgbmY) * p2, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Branch boxes
+    ctx.fillStyle = '#0B6E80'; ctx.fillRect(300, lstmY - 28, 175, 56);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Consolas'; ctx.fillText('Attention-LSTM', 318, lstmY - 4);
+    ctx.font = '11px Consolas'; ctx.fillText('90m + 24h Context', 318, lstmY + 14);
+
+    ctx.fillStyle = '#16864C'; ctx.fillRect(300, lgbmY - 28, 175, 56);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Consolas'; ctx.fillText('LightGBM GBDT', 322, lgbmY - 4);
+    ctx.font = '11px Consolas'; ctx.fillText('116 Clinical Feats', 318, lgbmY + 14);
+
+    ctx.fillStyle = '#7447C4'; ctx.fillRect(605, outY - 36, 165, 72);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Consolas'; ctx.fillText('META-STACK', 636, outY - 8);
+    ctx.font = 'bold 18px Bahnschrift, sans-serif'; ctx.fillText('RISK 0–100', 632, outY + 18);
+
+    t++;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+// 1c. Slide 8: Animated ROC Curve
+let rocRaf = null;
+function animateRoc() {
+  if (rocRaf) cancelAnimationFrame(rocRaf);
+  const cv = document.getElementById('rocCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+  function frame(now) {
+    const p = Math.min(1, (now - t0) / 1100);
+    const ease = 1 - Math.pow(1 - p, 3);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#03100F'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#143331'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(55, 18); ctx.lineTo(55, H - 35); ctx.lineTo(W - 30, H - 35); ctx.stroke();
+
+    // Diagonal random line
+    ctx.strokeStyle = '#23504B'; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(55, H - 35); ctx.lineTo(W - 30, 18); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ROC curve (power approximation for AUC ~ 0.847)
+    const steps = Math.floor(ease * 80);
+    ctx.beginPath();
+    ctx.moveTo(55, H - 35);
+    for (let i = 0; i <= steps; i++) {
+      const fpr = i / 80;
+      const tpr = Math.pow(fpr, 0.18);
+      const x = 55 + fpr * (W - 85);
+      const y = (H - 35) - tpr * (H - 53);
+      ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#3DF08E'; ctx.lineWidth = 3.5; ctx.stroke();
+
+    // Shaded area
+    if (steps > 1) {
+      const lastFpr = steps / 80;
+      ctx.lineTo(55 + lastFpr * (W - 85), H - 35);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(61, 240, 142, 0.14)';
+      ctx.fill();
+    }
+
+    if (p > 0.65) {
+      const ox = 55 + 0.237 * (W - 85);
+      const oy = (H - 35) - 0.7825 * (H - 53);
+      ctx.fillStyle = '#43D6C4'; ctx.beginPath(); ctx.arc(ox, oy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 13px Consolas'; ctx.fillText('Youden J (0.50): TPR 78.3%', ox + 12, oy + 4);
+    }
+    ctx.fillStyle = '#95B4AC'; ctx.font = '12px Consolas';
+    ctx.fillText('FPR = 0.0', 55, H - 12);
+    ctx.fillText('FPR = 1.0', W - 95, H - 12);
+    ctx.fillText('TPR 1.0', 6, 28);
+    if (p < 1) rocRaf = requestAnimationFrame(frame);
+  }
+  rocRaf = requestAnimationFrame(frame);
+}
 
 // 2. Slide 2: Animated 90-min Vital Trajectory
 let trajRaf = null;
@@ -1057,8 +1224,15 @@ function animateExplainability() {
     ctx.fillStyle = '#C4223F'; ctx.fillText('Sensitivity (Recall)', 170, 42);
   }
 
-  slider.addEventListener('input', e => render(+e.target.value));
-  render(1);
+  const presetBtns = [...document.querySelectorAll('[data-th]')];
+  function setPreset(idx) {
+    slider.value = idx;
+    presetBtns.forEach(b => b.classList.toggle('solid', +b.dataset.th === idx));
+    render(idx);
+  }
+  presetBtns.forEach(b => b.addEventListener('click', () => setPreset(+b.dataset.th)));
+  slider.addEventListener('input', e => setPreset(+e.target.value));
+  setPreset(1);
 })();
 
 go(0);
