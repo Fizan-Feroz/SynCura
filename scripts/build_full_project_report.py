@@ -1089,7 +1089,7 @@ class ReportBuilder:
         # Embed Fig 1.1
         fig1_path = os.path.join(ASSETS_DIR, "fig1_1_overview_modules.png")
         self.add_image_figure(fig1_path, "Figure 1.1: SynCura High-Level Concept & Functional Interaction Overview",
-                              "Visualizing the core predictive engine communicating bidirectionally with the Clinical User Module and Admin/Simulation Module.")
+                              "Visualizing the core predictive engine communicating bidirectionally with the Clinical User Module and Admin/Simulation Module.", width=Inches(6.0))
 
         self.add_h1("1.7 Advantages of the Proposed System")
         self.add_bullet("Dynamic Longitudinal Tracking: Rather than taking static single-point snapshots, SynCura analyzes continuous "
@@ -1240,7 +1240,7 @@ class ReportBuilder:
         # Embed Fig 3.1
         fig3_1_path = os.path.join(ASSETS_DIR, "fig3_1_system_architecture.png")
         self.add_image_figure(fig3_1_path, "Figure 3.1: Five-Layered End-to-End System Architecture",
-                              "Spanning Telemetry Ingestion, Preprocessing Ring Buffering, Ensemble Deep Learning, Explainability & Alarm Verification, and Presentation.")
+                              "Spanning Telemetry Ingestion, Preprocessing Ring Buffering, Ensemble Deep Learning, Explainability & Alarm Verification, and Presentation.", width=Inches(6.0))
 
         self.add_h1("3.2 System Architecture Description")
         self.add_h2("3.2.1 Layer 1: Telemetry Data Ingestion")
@@ -1276,7 +1276,7 @@ class ReportBuilder:
         # Embed Fig 3.2
         fig3_2_path = os.path.join(ASSETS_DIR, "fig3_2_context_flow_diagram.png")
         self.add_image_figure(fig3_2_path, "Figure 3.2: Context Flow Diagram (DFD Level 0 Context Diagram)",
-                              "Depicting data exchanges between Bedside Sensors, the SynCura Central Process, ICU Clinicians, and the Telemetry Database.")
+                              "Depicting data exchanges between Bedside Sensors, the SynCura Central Process, ICU Clinicians, and the Telemetry Database.", width=Inches(6.0))
 
         self.add_h1("3.4 Use Case Diagram")
         p_uc = (
@@ -1288,7 +1288,7 @@ class ReportBuilder:
         # Embed Fig 3.3
         fig3_3_path = os.path.join(ASSETS_DIR, "fig3_3_use_case_diagram.png")
         self.add_image_figure(fig3_3_path, "Figure 3.3: UML Use Case Diagram for Clinicians and System Administrators",
-                              "Modeling interaction boundaries for live monitoring, explanation inspection, alarm acknowledgement, and simulation controls.")
+                              "Modeling interaction boundaries for live monitoring, explanation inspection, alarm acknowledgement, and simulation controls.", width=Inches(6.0))
 
         self.add_h1("3.5 Sequence Diagram")
         p_seq = (
@@ -1300,7 +1300,7 @@ class ReportBuilder:
         # Embed Fig 3.4
         fig3_4_path = os.path.join(ASSETS_DIR, "fig3_4_sequence_diagram.png")
         self.add_image_figure(fig3_4_path, "Figure 3.4: UML Sequence Diagram for Real-Time Telemetry & Alert Dispatch",
-                              "Illustrating chronological execution across Bedside Monitor, FastAPI Gateway, Preprocessor, Ensemble Model, SHAP Explainer, and Dashboard.")
+                              "Illustrating chronological execution across Bedside Monitor, FastAPI Gateway, Preprocessor, Ensemble Model, SHAP Explainer, and Dashboard.", width=Inches(6.0))
 
         self.add_h1("3.6 System Flow Chart")
         p_flow = (
@@ -1327,7 +1327,7 @@ class ReportBuilder:
         # Embed Fig 4.1
         fig4_1_path = os.path.join(ASSETS_DIR, "fig4_1_structured_chart.png")
         self.add_image_figure(fig4_1_path, "Figure 4.1: Structured Functional Decomposition Chart Diagram",
-                              "Hierarchical decomposition showing system modules, sub-modules, and atomic processing components.")
+                              "Hierarchical decomposition showing system modules, sub-modules, and atomic processing components.", width=Inches(6.0))
 
         self.add_h1("4.2 Detailed Component Breakdown")
         self.add_h2("4.2.1 Data Ingestion and Ring Buffer")
